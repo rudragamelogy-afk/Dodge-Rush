@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>DODGE RUSH</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Share+Tech+Mono&display=swap');
+
+:root {
+  --easy:    #00e676;
+  --medium:  #ffe600;
+  --hard:    #ff6b00;
+  --extreme: #ff1a1a;
+  --white:   #f5f5f0;
+  --black:   #0a0a0a;
+  --accent:  #ffe600;
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--black);
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; overflow: hidden;
+  font-family: 'Black Ops One', cursive;
+  user-select: none; -webkit-user-select: none;
+}
+
+#app { position: relative; width: 440px; height: 680px; }
+
+canvas {
+  display: block; border: 3px solid var(--white);
+  outline: 6px solid var(--black);
+  box-shadow: 8px 8px 0 var(--accent), 14px 14px 0 #ff1a1a, 20px 20px 0 #000;
+  background: var(--black); cursor: none; transition: box-shadow 0.4s;
+}
+
+/* HUD */
+#hud {
+  position: absolute; top: -52px; left: 0; right: 0;
+  display: flex; justify-content: space-between; align-items: flex-end;
+  pointer-events: none;
+}
+.hud-lbl { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--accent); letter-spacing: 4px; margin-bottom: 2px; }
+#scoreVal { font-size: 34px; color: var(--white); line-height: 1; text-shadow: 3px 3px 0 var(--accent); }
+#bestVal  { font-size: 22px; color: var(--white); text-align: right; text-shadow: 2px 2px 0 #ff6b00; }
+#hudRight { text-align: right; }
+#diffHud  { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: var(--accent); letter-spacing: 5px; text-align: center; align-self: center; opacity: 0; transition: opacity 0.3s; }
+#diffHud.show { opacity: 1; }
+
+/* Level badge */
+#levelBadge {
+  position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+  background: var(--accent); color: var(--black); font-size: 11px; letter-spacing: 3px;
+  padding: 4px 14px;
+  clip-path: polygon(8px 0%,calc(100% - 8px) 0%,100% 50%,calc(100% - 8px) 100%,8px 100%,0% 50%);
+  pointer-events: none; opacity: 0; transition: opacity 0.3s; z-index: 5; white-space: nowrap;
+}
+#levelBadge.show { opacity: 1; }
+
+/* Overlays */
+.overlay {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 20; pointer-events: none; opacity: 0; transition: opacity 0.28s;
+}
+.overlay.active { opacity: 1; pointer-events: all; }
+
+/* ── START SCREEN ── */
+#startScreen { background: var(--black); }
+
+.game-title { text-align: center; line-height: 0.86; margin-bottom: 6px; }
+.t1 { display: block; font-size: 68px; color: var(--white); text-shadow: 4px 4px 0 var(--accent); }
+.t2 { display: block; font-size: 88px; color: #ff1a1a; text-shadow: 5px 5px 0 var(--white); }
+
+.tagline { font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #ffffff44; letter-spacing: 5px; margin: 8px 0 30px; }
+
+/* Difficulty grid */
+.diff-label { font-family: 'Share Tech Mono', monospace; font-size: 10px; color: #ffffff44; letter-spacing: 5px; margin-bottom: 12px; }
+
+.diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 324px; margin-bottom: 26px; }
+
+.diff-btn {
+  position: relative; background: transparent; border: 2px solid;
+  font-family: 'Black Ops One', cursive; cursor: pointer; outline: none;
+  padding: 14px 8px 12px; text-align: center;
+  transition: transform 0.12s, box-shadow 0.15s;
+  overflow: hidden;
+}
+.diff-btn .dn  { display: block; font-size: 15px; letter-spacing: 3px; margin-bottom: 3px; }
+.diff-btn .dd  { display: block; font-family: 'Share Tech Mono', monospace; font-size: 9px; letter-spacing: 2px; opacity: 0.65; }
+.diff-btn .dts { display: block; font-size: 11px; margin-top: 7px; letter-spacing: 1px; }
+
+.diff-btn[data-d="easy"]    { border-color: var(--easy);    color: var(--easy); }
+.diff-btn[data-d="medium"]  { border-color: var(--medium);  color: var(--medium); }
+.diff-btn[data-d="hard"]    { border-color: var(--hard);    color: var(--hard); }
+.diff-btn[data-d="extreme"] { border-color: var(--extreme); color: var(--extreme); }
+
+.diff-btn::before { content:''; position:absolute; inset:0; background:currentColor; opacity:0; transition:opacity 0.14s; }
+.diff-btn:hover::before { opacity: 0.1; }
+.diff-btn:hover  { transform: scale(1.04); }
+.diff-btn:active { transform: scale(0.95); }
+.diff-btn.sel::before { opacity: 0.16; }
+.diff-btn.sel { transform: scale(1.06); box-shadow: 0 0 20px currentColor; }
+.diff-btn.sel .dn::after { content: ' ✓'; }
+.diff-btn[data-d="extreme"].sel { animation: xpulse 0.7s ease-in-out infinite alternate; }
+@keyframes xpulse { from{box-shadow:0 0 12px #ff1a1a;} to{box-shadow:0 0 32px #ff1a1a,0 0 8px #ff1a1a inset;} }
+
+/* Play button */
+.play-btn {
+  background: var(--accent); color: var(--black); border: none;
+  font-family: 'Black Ops One', cursive; font-size: 20px; letter-spacing: 4px;
+  padding: 18px 68px; cursor: pointer; outline: none;
+  clip-path: polygon(12px 0%,calc(100% - 12px) 0%,100% 50%,calc(100% - 12px) 100%,12px 100%,0% 50%);
+  transition: transform 0.1s, filter 0.1s;
+}
+.play-btn:hover  { transform: scale(1.05); filter: brightness(1.1); }
+.play-btn:active { transform: scale(0.95); }
+
+.hint { font-family:'Share Tech Mono',monospace; font-size:10px; color:#ffffff33; letter-spacing:3px; margin-top:14px; }
+.kc   { display:inline-block; border:1px solid #ffffff22; padding:2px 8px; margin:0 3px; color:#ffffff55; }
+
+/* ── DEATH SCREEN ── */
+#deathScreen { background: rgba(8,8,8,0.95); backdrop-filter: blur(4px); }
+
+.dead-ttl {
+  font-size: 62px; color: #ff1a1a;
+  text-shadow: 5px 5px 0 #000, -2px -2px 0 #ff6b00;
+  letter-spacing: 2px; animation: shake 0.5s ease-out;
+}
+@keyframes shake {
+  0%,100%{transform:translateX(0)} 20%{transform:translateX(-12px) rotate(-2deg)}
+  40%{transform:translateX(12px) rotate(2deg)} 60%{transform:translateX(-8px)} 80%{transform:translateX(8px)}
+}
+.dead-diff {
+  font-family: 'Share Tech Mono', monospace; font-size: 11px; letter-spacing: 5px;
+  padding: 3px 16px; border: 1px solid currentColor; margin: 8px 0 18px;
+}
+.stat-row { display:flex; gap:28px; margin-bottom:28px; }
+.stat-box {
+  text-align: center; border: 2px solid #ffffff18; padding: 12px 22px;
+  position: relative; min-width: 108px;
+}
+.stat-box::before { content:''; position:absolute; top:-2px; left:10px; right:10px; height:2px; background:var(--accent); }
+.sn  { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--accent); letter-spacing:4px; margin-bottom:5px; }
+.sv  { font-size:36px; color:var(--white); }
+.sv.nb { color:var(--accent); animation:gp 0.8s ease-in-out infinite alternate; }
+@keyframes gp { from{text-shadow:0 0 8px var(--accent);} to{text-shadow:0 0 28px var(--accent),0 0 50px #ff6b00;} }
+.nb-tag { font-family:'Share Tech Mono',monospace; font-size:9px; color:var(--accent); letter-spacing:3px; margin-top:4px; height:14px; }
+
+.retry-btn {
+  background: #ff1a1a; color: var(--white); border: none;
+  font-family: 'Black Ops One', cursive; font-size: 18px; letter-spacing: 4px;
+  padding: 16px 52px; cursor: pointer; outline: none; margin-bottom: 10px;
+  clip-path: polygon(12px 0%,calc(100% - 12px) 0%,100% 50%,calc(100% - 12px) 100%,12px 100%,0% 50%);
+  transition: transform 0.1s, filter 0.1s;
+}
+.retry-btn:hover  { transform:scale(1.05); filter:brightness(1.1); }
+.retry-btn:active { transform:scale(0.96); }
+
+.cdiff-btn {
+  background: transparent; color: #ffffff44; border: 1px solid #ffffff18;
+  font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: 3px;
+  padding: 8px 24px; cursor: pointer; outline: none; transition: color 0.15s, border-color 0.15s;
+}
+.cdiff-btn:hover { color:#ffffff88; border-color:#ffffff44; }
+
+/* Mobile controls */
+#mob { position:absolute; bottom:-64px; left:0; right:0; display:flex; gap:12px; justify-content:center; }
+.mb {
+  background:transparent; border:2px solid #ffffff22; color:#ffffff44;
+  font-family:'Black Ops One',cursive; font-size:22px; width:80px; height:48px;
+  cursor:pointer; touch-action:none; transition:background 0.08s,color 0.08s;
+}
+.mb:active,.mb.pressed { background:var(--accent); color:var(--black); border-color:var(--accent); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div><div class="hud-lbl">SCORE</div><div id="scoreVal">0</div></div>
+    <div id="diffHud"></div>
+    <div id="hudRight"><div class="hud-lbl" style="text-align:right">BEST</div><div id="bestVal">0</div></div>
+  </div>
+
+  <canvas id="c" width="440" height="680"></canvas>
+  <div id="levelBadge">WAVE 1</div>
+
+  <!-- START -->
+  <div class="overlay active" id="startScreen">
+    <div class="game-title"><span class="t1">DODGE</span><span class="t2">RUSH</span></div>
+    <div class="tagline">// SURVIVE OR DIE TRYING //</div>
+    <div class="diff-label">SELECT DIFFICULTY</div>
+    <div class="diff-grid">
+      <button class="diff-btn" data-d="easy">
+        <span class="dn">EASY</span>
+        <span class="dd">FOR THE BRAVE</span>
+        <span class="dts">● ○ ○ ○</span>
+      </button>
+      <button class="diff-btn sel" data-d="medium">
+        <span class="dn">MEDIUM</span>
+        <span class="dd">THE STANDARD</span>
+        <span class="dts">● ● ○ ○</span>
+      </button>
+      <button class="diff-btn" data-d="hard">
+        <span class="dn">HARD</span>
+        <span class="dd">ARE YOU READY?</span>
+        <span class="dts">● ● ● ○</span>
+      </button>
+      <button class="diff-btn" data-d="extreme">
+        <span class="dn">EXTREME</span>
+        <span class="dd">GOD MODE ONLY</span>
+        <span class="dts">● ● ● ●</span>
+      </button>
+    </div>
+    <button class="play-btn" id="startBtn">PLAY</button>
+    <div class="hint"><span class="kc">←</span><span class="kc">→</span> or <span class="kc">A</span><span class="kc">D</span> or TOUCH</div>
+  </div>
+
+  <!-- DEATH -->
+  <div class="overlay" id="deathScreen">
+    <div class="dead-ttl">DEAD.</div>
+    <div class="dead-diff" id="deadDiff">MEDIUM</div>
+    <div class="stat-row">
+      <div class="stat-box"><div class="sn">SURVIVED</div><div class="sv" id="dScore">0</div><div class="nb-tag" id="dSub"></div></div>
+      <div class="stat-box"><div class="sn">BEST</div><div class="sv" id="dBest">0</div></div>
+    </div>
+    <button class="retry-btn" id="retryBtn">RETRY</button>
+    <button class="cdiff-btn" id="cdBtn">CHANGE DIFFICULTY</button>
+  </div>
+
+  <div id="mob"><button class="mb" id="lBtn">◀</button><button class="mb" id="rBtn">▶</button></div>
+</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// ── Presets ─────────────────────────────────────────────────────────────────
+const DIFFS = {
+  easy:    { name:'EASY',    color:'#00e676', speedBase:2.2, speedRamp:0.3,  spawnBase:115, spawnMin:50, spawnRamp:5,  playerSpd:6.2, pRamp:0.14, doubleAt:7,  tripleAt:99, waveSec:12, bgTint:'#00e67610' },
+  medium:  { name:'MEDIUM',  color:'#ffe600', speedBase:3.5, speedRamp:0.55, spawnBase:90,  spawnMin:32, spawnRamp:8,  playerSpd:5.5, pRamp:0.2,  doubleAt:4,  tripleAt:8,  waveSec:8,  bgTint:'#ffe60010' },
+  hard:    { name:'HARD',    color:'#ff6b00', speedBase:5.0, speedRamp:0.75, spawnBase:65,  spawnMin:22, spawnRamp:10, playerSpd:5.8, pRamp:0.18, doubleAt:3,  tripleAt:6,  waveSec:6,  bgTint:'#ff6b0010' },
+  extreme: { name:'EXTREME', color:'#ff1a1a', speedBase:7.5, speedRamp:1.1,  spawnBase:42,  spawnMin:14, spawnRamp:4,  playerSpd:6.5, pRamp:0.12, doubleAt:2,  tripleAt:4,  waveSec:5,  bgTint:'#ff1a1a16' },
+};
+const bests  = { easy:0, medium:0, hard:0, extreme:0 };
+let selDiff  = 'medium';
+let cfg      = DIFFS[selDiff];
+
+function setAccent(c) {
+  document.documentElement.style.setProperty('--accent', c);
+  canvas.style.boxShadow = `8px 8px 0 ${c}, 14px 14px 0 #ff1a1a, 20px 20px 0 #000`;
+}
+setAccent(cfg.color);
+
+// ── DOM ──────────────────────────────────────────────────────────────────────
+const startScreen = document.getElementById('startScreen');
+const deathScreen = document.getElementById('deathScreen');
+const scoreValEl  = document.getElementById('scoreVal');
+const bestValEl   = document.getElementById('bestVal');
+const dScoreEl    = document.getElementById('dScore');
+const dBestEl     = document.getElementById('dBest');
+const dSubEl      = document.getElementById('dSub');
+const levelBadge  = document.getElementById('levelBadge');
+const deadDiffEl  = document.getElementById('deadDiff');
+const diffHudEl   = document.getElementById('diffHud');
+
+// Difficulty selector
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('sel'));
+    btn.classList.add('sel');
+    selDiff = btn.dataset.d;
+    cfg = DIFFS[selDiff];
+    setAccent(cfg.color);
+    bestValEl.textContent = bests[selDiff];
+  });
+});
+
+document.getElementById('cdBtn').addEventListener('click', () => {
+  deathScreen.classList.remove('active');
+  startScreen.classList.add('active');
+});
+
+// ── Input ────────────────────────────────────────────────────────────────────
+const keys = { l: false, r: false };
+document.addEventListener('keydown', e => {
+  if (e.key==='ArrowLeft'  ||e.key==='a'||e.key==='A') keys.l=true;
+  if (e.key==='ArrowRight' ||e.key==='d'||e.key==='D') keys.r=true;
+  if (e.code==='Space') { e.preventDefault(); if(state!=='play') startGame(); }
+});
+document.addEventListener('keyup', e => {
+  if (e.key==='ArrowLeft'  ||e.key==='a'||e.key==='A') keys.l=false;
+  if (e.key==='ArrowRight' ||e.key==='d'||e.key==='D') keys.r=false;
+});
+const lBtn = document.getElementById('lBtn'), rBtn = document.getElementById('rBtn');
+lBtn.addEventListener('touchstart', e=>{e.preventDefault();keys.l=true; lBtn.classList.add('pressed');},{passive:false});
+lBtn.addEventListener('touchend',   e=>{e.preventDefault();keys.l=false;lBtn.classList.remove('pressed');},{passive:false});
+rBtn.addEventListener('touchstart', e=>{e.preventDefault();keys.r=true; rBtn.classList.add('pressed');},{passive:false});
+rBtn.addEventListener('touchend',   e=>{e.preventDefault();keys.r=false;rBtn.classList.remove('pressed');},{passive:false});
+lBtn.addEventListener('mousedown',()=>keys.l=true);  lBtn.addEventListener('mouseup',()=>keys.l=false);
+rBtn.addEventListener('mousedown',()=>keys.r=true);  rBtn.addEventListener('mouseup',()=>keys.r=false);
+
+// ── Player ───────────────────────────────────────────────────────────────────
+const player = {
+  x: W/2-16, y: H-80, w:32, h:32, spd:5.5, trail:[],
+
+  reset() { this.x=W/2-16; this.y=H-80; this.trail=[]; this.spd=cfg.playerSpd; },
+
+  update(dt) {
+    if(keys.l) this.x -= this.spd*dt*60;
+    if(keys.r) this.x += this.spd*dt*60;
+    this.x = Math.max(4, Math.min(W-this.w-4, this.x));
+    this.trail.unshift({x:this.x+this.w/2, y:this.y+this.h/2, a:1});
+    if(this.trail.length>10) this.trail.pop();
+    this.trail.forEach(t=>t.a*=0.7);
+  },
+
+  draw() {
+    const ac = cfg.color;
+    const bob = Math.sin(Date.now()/160)*1.5;
+    // trail
+    this.trail.forEach(t=>{
+      ctx.save(); ctx.globalAlpha=t.a*0.2; ctx.fillStyle=ac;
+      ctx.fillRect(t.x-this.w/2, t.y-this.h/2, this.w, this.h); ctx.restore();
+    });
+    // shadow
+    ctx.save(); ctx.globalAlpha=0.22; ctx.fillStyle='#000';
+    ctx.fillRect(this.x+4, this.y+this.h+bob+2, this.w-8, 4); ctx.restore();
+    // body
+    ctx.save();
+    ctx.shadowColor=ac; ctx.shadowBlur=22;
+    ctx.fillStyle=ac;
+    ctx.fillRect(this.x, this.y+bob, this.w, this.h);
+    // cross
+    ctx.fillStyle='#0a0a0a';
+    ctx.fillRect(this.x+this.w/2-1, this.y+bob+5, 2, this.h-10);
+    ctx.fillRect(this.x+5, this.y+bob+this.h/2-1, this.w-10, 2);
+    // corners
+    ctx.fillStyle='#fff';
+    [[0,0],[this.w-5,0],[0,this.h-5],[this.w-5,this.h-5]].forEach(([dx,dy])=>
+      ctx.fillRect(this.x+dx, this.y+bob+dy, 5, 5));
+    ctx.restore();
+  },
+
+  hit(b, pad=3) {
+    return this.x+pad < b.x+b.w && this.x+this.w-pad > b.x &&
+           this.y+pad < b.y+b.h && this.y+this.h-pad > b.y;
+  }
+};
+
+// ── Blocks ───────────────────────────────────────────────────────────────────
+const BTYPES = [
+  {w:42,h:24,wt:40},{w:82,h:28,wt:18},{w:24,h:24,wt:22},{w:126,h:20,wt:8,lbl:'▬ WALL'},{w:32,h:44,wt:12}
+];
+let blocks=[], bTimer=0, bSpeed=3.5, bInterval=90, wave=1;
+
+function pickType() {
+  const tot=BTYPES.reduce((s,t)=>s+t.wt,0); let r=Math.random()*tot;
+  for(const t of BTYPES){r-=t.wt;if(r<=0)return t;} return BTYPES[0];
+}
+
+function spawnBlock() {
+  const t=pickType(), x=8+Math.random()*(W-t.w-16);
+  const spd=bSpeed*(0.78+Math.random()*0.52), wob=(Math.random()-.5)*1.4;
+  blocks.push({x,y:-t.h-10,w:t.w,h:t.h,spd,wob,rot:0,rs:(Math.random()-.5)*2,lbl:t.lbl||null});
+}
+
+function updateBlocks(dt) {
+  bTimer++;
+  if(bTimer>=bInterval){
+    spawnBlock(); bTimer=0;
+    if(wave>=cfg.doubleAt && Math.random()<0.4) spawnBlock();
+    if(wave>=cfg.tripleAt && Math.random()<0.3) spawnBlock();
+  }
+  blocks.forEach(b=>{
+    b.y+=b.spd*dt*60; b.x+=b.wob*dt*60*0.5;
+    b.x=Math.max(0,Math.min(W-b.w,b.x)); b.rot+=b.rs*dt*60*0.02;
+  });
+  blocks=blocks.filter(b=>b.y<H+60);
+}
+
+function drawBlocks() {
+  blocks.forEach(b=>{
+    ctx.save(); ctx.translate(b.x+b.w/2, b.y+b.h/2); ctx.rotate(b.rot);
+    ctx.fillStyle='#8b0000'; ctx.fillRect(-b.w/2+4,-b.h/2+4,b.w,b.h);
+    ctx.fillStyle='#ff1a1a'; ctx.fillRect(-b.w/2,-b.h/2,b.w,b.h);
+    ctx.fillStyle='rgba(255,255,255,0.18)'; ctx.fillRect(-b.w/2,-b.h/2,b.w,4);
+    ctx.fillStyle='rgba(0,0,0,0.28)'; ctx.fillRect(-b.w/2,b.h/2-5,b.w,5);
+    ctx.fillStyle='rgba(0,0,0,0.1)';
+    for(let i=10;i<b.w-5;i+=16) ctx.fillRect(-b.w/2+i,-b.h/2,3,b.h);
+    if(b.lbl){ctx.fillStyle='#fff';ctx.font='bold 9px Share Tech Mono';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.lbl,0,0);}
+    ctx.restore();
+  });
+}
+
+// ── Particles ─────────────────────────────────────────────────────────────────
+let parts=[];
+function burst(x,y,c,n=12){
+  for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=2+Math.random()*6;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-3,c,life:1,sz:3+Math.random()*5,rect:Math.random()>.5});}
+}
+function updateParts(dt){
+  parts=parts.filter(p=>p.life>.02);
+  parts.forEach(p=>{p.x+=p.vx*dt*60;p.y+=p.vy*dt*60;p.vy+=.25*dt*60;p.life*=.88;p.sz*=.97;});
+}
+function drawParts(){
+  parts.forEach(p=>{
+    ctx.save();ctx.globalAlpha=p.life;ctx.fillStyle=p.c;ctx.shadowColor=p.c;ctx.shadowBlur=6;
+    if(p.rect) ctx.fillRect(p.x-p.sz/2,p.y-p.sz/2,p.sz,p.sz);
+    else{ctx.beginPath();ctx.arc(p.x,p.y,p.sz/2,0,Math.PI*2);ctx.fill();}
+    ctx.restore();
+  });
+}
+
+// ── Popups ───────────────────────────────────────────────────────────────────
+let pops=[];
+function pop(x,y,t,c){pops.push({x,y,t,c,life:1,vy:-1.5});}
+function updatePops(dt){pops=pops.filter(p=>p.life>.02);pops.forEach(p=>{p.y+=p.vy*dt*60;p.life*=.93;});}
+function drawPops(){
+  pops.forEach(p=>{
+    ctx.save();ctx.globalAlpha=p.life;ctx.font='bold 16px Black Ops One';
+    ctx.fillStyle=p.c;ctx.shadowColor=p.c;ctx.shadowBlur=10;
+    ctx.textAlign='center';ctx.fillText(p.t,p.x,p.y);ctx.restore();
+  });
+}
+
+// ── Background ────────────────────────────────────────────────────────────────
+const bgL=Array.from({length:14},(_,i)=>({x:i/14*W,spd:.2+Math.random()*.4,a:.03+Math.random()*.05}));
+let bgOff=0;
+
+function drawBG(){
+  ctx.fillStyle='#0a0a0a'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=cfg.bgTint; ctx.fillRect(0,0,W,H);
+  bgOff+=state==='play'?bSpeed*.18:.4;
+  bgL.forEach(l=>{
+    ctx.save();ctx.globalAlpha=l.a;ctx.strokeStyle='#fff';ctx.lineWidth=1;
+    const yo=bgOff*l.spd%H;
+    for(let y=-H+yo;y<H;y+=80){ctx.beginPath();ctx.moveTo(l.x,y);ctx.lineTo(l.x,y+26);ctx.stroke();}
+    ctx.restore();
+  });
+  ctx.fillStyle='#161616'; ctx.fillRect(0,H-68,W,68);
+  ctx.fillStyle=cfg.color;  ctx.fillRect(0,H-69,W,2);
+  ctx.save();ctx.globalAlpha=.055;
+  for(let x=-60;x<W+60;x+=40){
+    ctx.fillStyle=cfg.color;ctx.beginPath();
+    ctx.moveTo(x,H-68);ctx.lineTo(x+20,H);ctx.lineTo(x+40,H-68);ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ── Difficulty ramp ───────────────────────────────────────────────────────────
+function rampDifficulty(){
+  const nw=Math.floor(score/cfg.waveSec)+1;
+  if(nw>wave){
+    wave=nw;
+    bSpeed    = cfg.speedBase + (wave-1)*cfg.speedRamp;
+    bInterval = Math.max(cfg.spawnMin, cfg.spawnBase-(wave-1)*cfg.spawnRamp);
+    player.spd= cfg.playerSpd+(wave-1)*cfg.pRamp;
+    const badge=document.getElementById('levelBadge');
+    badge.textContent=`WAVE ${wave}`;
+    badge.style.background=cfg.color;
+    badge.classList.add('show');
+    clearTimeout(window._bt);
+    window._bt=setTimeout(()=>badge.classList.remove('show'),1800);
+    burst(W/2,H/2,cfg.color,18); burst(W/2,H/2,'#fff',8);
+  }
+}
+
+// ── Near miss ─────────────────────────────────────────────────────────────────
+let lastNear=0;
+function checkNear(){
+  const now=Date.now(); if(now-lastNear<800) return;
+  for(const b of blocks){
+    const wide={x:b.x-8,y:b.y-8,w:b.w+16,h:b.h+16};
+    if(player.x<wide.x+wide.w&&player.x+player.w>wide.x&&player.y<wide.y+wide.h&&player.y+player.h>wide.y){
+      if(!blocks.some(bl=>player.hit(bl))){lastNear=now; pop(player.x+player.w/2,player.y-22,'CLOSE!','#ff6b00'); break;}
+    }
+  }
+}
+
+// ── Game ──────────────────────────────────────────────────────────────────────
+let state='start', score=0, startTime=0, flash=0;
+
+function resetGame(){
+  cfg=DIFFS[selDiff]; setAccent(cfg.color);
+  player.reset();
+  blocks=[]; parts=[]; pops=[];
+  bTimer=0; score=0; wave=1;
+  bSpeed=cfg.speedBase; bInterval=cfg.spawnBase;
+  startTime=performance.now();
+  scoreValEl.textContent='0';
+  bestValEl.textContent=bests[selDiff];
+  diffHudEl.textContent=cfg.name;
+  diffHudEl.style.color=cfg.color;
+  diffHudEl.classList.add('show');
+}
+
+function startGame(){
+  resetGame(); state='play';
+  startScreen.classList.remove('active');
+  deathScreen.classList.remove('active');
+}
+
+function die(){
+  state='dead'; flash=12;
+  burst(player.x+player.w/2,player.y+player.h/2,'#ff1a1a',24);
+  burst(player.x+player.w/2,player.y+player.h/2,cfg.color,16);
+  burst(player.x+player.w/2,player.y+player.h/2,'#fff',10);
+  const isNew=score>bests[selDiff]; if(isNew) bests[selDiff]=score;
+  bestValEl.textContent=bests[selDiff];
+  dScoreEl.textContent=score+'s';
+  dScoreEl.className='sv'+(isNew?' nb':'');
+  dBestEl.textContent=bests[selDiff]+'s';
+  dSubEl.textContent=isNew?'★ NEW BEST ★':'';
+  deadDiffEl.textContent=cfg.name;
+  deadDiffEl.style.color=cfg.color;
+  deadDiffEl.style.borderColor=cfg.color;
+  diffHudEl.classList.remove('show');
+  setTimeout(()=>deathScreen.classList.add('active'),650);
+}
+
+// ── Loop ─────────────────────────────────────────────────────────────────────
+let lt=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt=Math.min((ts-lt)/1000,.05); lt=ts;
+  drawBG();
+
+  if(state==='play'){
+    score=Math.floor((ts-startTime)/1000);
+    scoreValEl.textContent=score;
+    if(score>bests[selDiff]){bests[selDiff]=score;bestValEl.textContent=score;}
+    rampDifficulty();
+    updateBlocks(dt);
+    player.update(dt);
+    if(blocks.some(b=>player.hit(b))){ flash=12; die(); }
+    checkNear();
+    updateParts(dt); updatePops(dt);
+    drawBlocks(); drawParts(); player.draw(); drawPops();
+    if(selDiff==='extreme'&&bSpeed>10){
+      ctx.fillStyle=`rgba(255,26,26,${Math.sin(ts/120)*.04+.02})`; ctx.fillRect(0,0,W,H);
+    }
+  } else {
+    updateBlocks(dt); drawBlocks(); updateParts(dt); drawParts(); player.draw();
+  }
+
+  if(flash>0){ ctx.fillStyle=`rgba(255,26,26,${flash/14*.55})`; ctx.fillRect(0,0,W,H); flash--; }
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('retryBtn').addEventListener('click', startGame);
+requestAnimationFrame(ts=>{lt=ts; requestAnimationFrame(loop);});
+</script>
+</body>
+</html>
